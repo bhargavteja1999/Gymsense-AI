@@ -1,0 +1,321 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>GymSense AI — Prototype</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; font-family: Inter, Arial, sans-serif;
+      background: #0b1020; color: #f4f7fb;
+    }
+    header {
+      padding: 18px 24px; border-bottom: 1px solid #26304a;
+      display:flex; justify-content:space-between; align-items:center;
+    }
+    .brand { font-size: 22px; font-weight: 800; }
+    .brand span { color:#63e6be; }
+    main { max-width: 1200px; margin: 0 auto; padding: 22px; }
+    .toolbar {
+      display:flex; gap:12px; flex-wrap:wrap; align-items:center;
+      margin-bottom:18px;
+    }
+    select, button {
+      border:1px solid #34405f; background:#151d32; color:#fff;
+      padding:11px 14px; border-radius:10px; font-size:14px;
+    }
+    button { cursor:pointer; background:#167d62; border:none; font-weight:700; }
+    button:hover { background:#1a9675; }
+    .grid { display:grid; grid-template-columns: 1.6fr 1fr; gap:18px; }
+    .card {
+      background:#11182a; border:1px solid #26304a; border-radius:16px;
+      padding:16px; box-shadow:0 10px 30px rgba(0,0,0,.18);
+    }
+    .video-wrap { position:relative; width:100%; overflow:hidden; border-radius:12px; background:#050812; }
+    video { width:100%; display:block; transform:scaleX(-1); }
+    canvas { position:absolute; inset:0; width:100%; height:100%; transform:scaleX(-1); }
+    .status { margin-top:10px; color:#aeb9d0; font-size:13px; }
+    .metrics { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:12px; }
+    .metric { background:#171f34; padding:14px; border-radius:12px; }
+    .metric small { color:#8e9bb8; display:block; margin-bottom:4px; }
+    .metric strong { font-size:24px; }
+    .feedback {
+      margin-top:12px; padding:14px; border-radius:12px;
+      background:#17243b; border-left:4px solid #63e6be; min-height:54px;
+    }
+    .feedback.bad { border-left-color:#ff6b6b; }
+    .feedback.warn { border-left-color:#ffd166; }
+    .section-title { margin:0 0 12px; font-size:16px; }
+    ul { margin:0; padding-left:20px; color:#c5cee0; line-height:1.7; }
+    .note { color:#8996b2; font-size:12px; margin-top:14px; line-height:1.5; }
+    @media(max-width:850px) { .grid { grid-template-columns:1fr; } }
+  </style>
+</head>
+<body>
+<header>
+  <div class="brand">Gym<span>Sense</span> AI</div>
+  <div style="font-size:12px;color:#8e9bb8">Computer Vision Workout Coach — MVP</div>
+</header>
+
+<main>
+  <div class="toolbar">
+    <select id="exercise">
+      <option value="squat">Squat</option>
+      <option value="pushup">Push-up</option>
+      <option value="curl">Bicep Curl</option>
+    </select>
+    <button id="startBtn">Start Camera</button>
+    <button id="stopBtn" style="background:#9b3d46">Stop</button>
+  </div>
+
+  <div class="grid">
+    <section class="card">
+      <div class="video-wrap">
+        <video id="video" autoplay muted playsinline></video>
+        <canvas id="canvas"></canvas>
+      </div>
+      <div class="status" id="status">Click “Start Camera” and allow camera access.</div>
+      <div class="feedback" id="feedback">Waiting for camera…</div>
+    </section>
+
+    <aside class="card">
+      <h3 class="section-title">Live Workout Metrics</h3>
+      <div class="metrics">
+        <div class="metric"><small>Reps</small><strong id="reps">0</strong></div>
+        <div class="metric"><small>Form score</small><strong id="score">—</strong></div>
+        <div class="metric"><small>Phase</small><strong id="phase">—</strong></div>
+        <div class="metric"><small>Body angle</small><strong id="angle">—</strong></div>
+      </div>
+
+      <h3 class="section-title" style="margin-top:20px">Prototype Rules</h3>
+      <ul id="rules"></ul>
+
+      <div class="note">
+        Prototype only: pose estimation is performed in the browser. Results depend
+        on camera angle, lighting, clothing, occlusion, and the exercise selected.
+        This is not medical or professional coaching advice.
+      </div>
+    </aside>
+  </div>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.20.0/dist/tf.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@tensorflow-models/pose-detection@2.1.3/dist/pose-detection.min.js"></script>
+
+<script>
+const video = document.getElementById('video');
+const canvas = document.getElementById('canvas');
+const ctx = canvas.getContext('2d');
+const exercise = document.getElementById('exercise');
+const startBtn = document.getElementById('startBtn');
+const stopBtn = document.getElementById('stopBtn');
+const statusEl = document.getElementById('status');
+const feedbackEl = document.getElementById('feedback');
+const rulesEl = document.getElementById('rules');
+const repsEl = document.getElementById('reps');
+const scoreEl = document.getElementById('score');
+const phaseEl = document.getElementById('phase');
+const angleEl = document.getElementById('angle');
+
+let detector = null, stream = null, running = false, raf = null;
+let reps = 0, phase = "—", lastFeedback = "", scoreSamples = [];
+
+const rules = {
+  squat: [
+    "Keep torso reasonably upright.",
+    "Knee angle should reduce during the downward phase.",
+    "Count one rep after returning to the standing position."
+  ],
+  pushup: [
+    "Keep shoulder–hip–ankle roughly aligned.",
+    "Bend elbows during the downward phase.",
+    "Count one rep after pushing back up."
+  ],
+  curl: [
+    "Keep the upper arm relatively stable.",
+    "Bend the elbow during the lifting phase.",
+    "Count one rep after returning toward extension."
+  ]
+};
+
+function renderRules() {
+  rulesEl.innerHTML = rules[exercise.value].map(x => `<li>${x}</li>`).join("");
+}
+renderRules();
+exercise.addEventListener("change", () => {
+  reps = 0; phase = "—"; scoreSamples = [];
+  repsEl.textContent = "0"; phaseEl.textContent = "—"; scoreEl.textContent = "—";
+  feedback("Exercise changed. Position yourself side-on to the camera.", "warn");
+  renderRules();
+});
+
+function feedback(text, type="good") {
+  feedbackEl.textContent = text;
+  feedbackEl.className = "feedback " + (type === "bad" ? "bad" : type === "warn" ? "warn" : "");
+}
+
+function angle(a, b, c) {
+  const ab = {x:a.x-b.x, y:a.y-b.y};
+  const cb = {x:c.x-b.x, y:c.y-b.y};
+  const dot = ab.x*cb.x + ab.y*cb.y;
+  const mag = Math.hypot(ab.x,ab.y) * Math.hypot(cb.x,cb.y);
+  if (!mag) return 0;
+  return Math.acos(Math.max(-1, Math.min(1, dot/mag))) * 180/Math.PI;
+}
+
+function kp(pose, name) {
+  return pose.keypoints.find(k => k.name === name && (k.score ?? 1) > 0.35);
+}
+
+function drawPose(pose) {
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+  const connections = poseDetection.util.getAdjacentPairs(
+    poseDetection.SupportedModels.MoveNet
+  );
+  const points = {};
+  pose.keypoints.forEach(k => points[k.name] = k);
+
+  ctx.lineWidth = 3;
+  ctx.strokeStyle = "#63e6be";
+  for (const [a,b] of connections) {
+    const p1 = pose.keypoints[a], p2 = pose.keypoints[b];
+    if ((p1.score ?? 0) > .35 && (p2.score ?? 0) > .35) {
+      ctx.beginPath();
+      ctx.moveTo(p1.x, p1.y); ctx.lineTo(p2.x, p2.y); ctx.stroke();
+    }
+  }
+  ctx.fillStyle = "#ffffff";
+  pose.keypoints.forEach(k => {
+    if ((k.score ?? 0) > .35) {
+      ctx.beginPath(); ctx.arc(k.x,k.y,4,0,Math.PI*2); ctx.fill();
+    }
+  });
+}
+
+function processPose(pose) {
+  const ex = exercise.value;
+  let a = null, score = 80, msg = "Good form — keep the movement controlled.";
+
+  if (ex === "squat") {
+    const hip = kp(pose,"left_hip"), knee = kp(pose,"left_knee"), ankle = kp(pose,"left_ankle");
+    const shoulder = kp(pose,"left_shoulder");
+    if (!hip || !knee || !ankle) return;
+    a = angle(hip,knee,ankle);
+
+    if (a > 155) phase = "UP";
+    else if (a < 105) {
+      if (phase === "UP") reps++;
+      phase = "DOWN";
+    } else phase = "MID";
+
+    if (shoulder && hip && ankle) {
+      const torso = Math.abs(shoulder.x-hip.x);
+      const leg = Math.abs(hip.x-ankle.x) + 1;
+      if (torso > leg * 0.65) { score -= 20; msg = "Try keeping your torso more upright."; }
+    }
+  }
+
+  if (ex === "pushup") {
+    const shoulder = kp(pose,"left_shoulder"), hip = kp(pose,"left_hip"), ankle = kp(pose,"left_ankle");
+    const elbow = kp(pose,"left_elbow");
+    if (!shoulder || !hip || !ankle || !elbow) return;
+    a = angle(shoulder,elbow,hip);
+
+    if (a > 155) phase = "UP";
+    else if (a < 105) {
+      if (phase === "UP") reps++;
+      phase = "DOWN";
+    } else phase = "MID";
+
+    const torsoHipAnkle = angle(shoulder, hip, ankle);
+    if (torsoHipAnkle < 155) {
+      score -= 25; msg = "Keep your shoulders, hips and ankles more aligned.";
+    }
+  }
+
+  if (ex === "curl") {
+    const shoulder = kp(pose,"left_shoulder"), elbow = kp(pose,"left_elbow"), wrist = kp(pose,"left_wrist");
+    if (!shoulder || !elbow || !wrist) return;
+    a = angle(shoulder,elbow,wrist);
+
+    if (a > 150) phase = "DOWN";
+    else if (a < 55) {
+      if (phase === "DOWN") reps++;
+      phase = "UP";
+    } else phase = "MID";
+
+    const upperArm = Math.hypot(shoulder.x-elbow.x, shoulder.y-elbow.y);
+    const shoulderElbowLine = Math.abs(shoulder.y-elbow.y);
+    if (shoulderElbowLine < upperArm * 0.35) {
+      score -= 20; msg = "Keep your upper arm steadier instead of swinging.";
+    }
+  }
+
+  scoreSamples.push(score);
+  if (scoreSamples.length > 20) scoreSamples.shift();
+  const avg = Math.round(scoreSamples.reduce((x,y)=>x+y,0)/scoreSamples.length);
+
+  repsEl.textContent = reps;
+  phaseEl.textContent = phase;
+  angleEl.textContent = a ? Math.round(a) + "°" : "—";
+  scoreEl.textContent = avg + "/100";
+  feedback(msg, score < 65 ? "bad" : score < 80 ? "warn" : "good");
+}
+
+async function loop() {
+  if (!running) return;
+  const poses = await detector.estimatePoses(video, {flipHorizontal:false});
+  if (poses.length) {
+    drawPose(poses[0]);
+    processPose(poses[0]);
+    statusEl.textContent = "Tracking body landmarks…";
+  } else {
+    statusEl.textContent = "No person detected. Move fully into camera view.";
+    feedback("Move into frame so your full body is visible.", "warn");
+  }
+  raf = requestAnimationFrame(loop);
+}
+
+startBtn.onclick = async () => {
+  try {
+    statusEl.textContent = "Loading pose model…";
+    stream = await navigator.mediaDevices.getUserMedia({
+      video: { facingMode:"user", width:{ideal:1280}, height:{ideal:720} },
+      audio: false
+    });
+    video.srcObject = stream;
+    await video.play();
+
+    canvas.width = video.videoWidth;
+    canvas.height = video.videoHeight;
+
+    await tf.ready();
+    detector = await poseDetection.createDetector(
+      poseDetection.SupportedModels.MoveNet,
+      {modelType: poseDetection.movenet.modelType.SINGLEPOSE_LIGHTNING}
+    );
+
+    running = true;
+    reps = 0; phase = "—"; scoreSamples = [];
+    feedback("Camera ready. Start your first repetition.");
+    loop();
+  } catch (err) {
+    console.error(err);
+    statusEl.textContent = "Camera/model error.";
+    feedback("Could not start the camera. Check browser permissions and use HTTPS or localhost.", "bad");
+  }
+};
+
+stopBtn.onclick = () => {
+  running = false;
+  if (raf) cancelAnimationFrame(raf);
+  if (stream) stream.getTracks().forEach(t => t.stop());
+  video.srcObject = null;
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+  statusEl.textContent = "Camera stopped.";
+  feedback("Session stopped.", "warn");
+};
+</script>
+</body>
+</html>
