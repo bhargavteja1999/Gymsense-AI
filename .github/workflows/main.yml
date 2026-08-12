@@ -3,7 +3,7 @@ name: Deploy GymSense AI
 on:
   push:
     branches:
-      - Testing
+      - master
 
 permissions:
   contents: read
