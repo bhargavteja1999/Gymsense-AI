@@ -5,97 +5,77 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>GymSense AI — Prototype</title>
   <style>
-    * { box-sizing: border-box; }
-    body {
-      margin: 0; font-family: Inter, Arial, sans-serif;
-      background: #0b1020; color: #f4f7fb;
-    }
-    header {
-      padding: 18px 24px; border-bottom: 1px solid #26304a;
-      display:flex; justify-content:space-between; align-items:center;
-    }
-    .brand { font-size: 22px; font-weight: 800; }
-    .brand span { color:#63e6be; }
-    main { max-width: 1200px; margin: 0 auto; padding: 22px; }
-    .toolbar {
-      display:flex; gap:12px; flex-wrap:wrap; align-items:center;
-      margin-bottom:18px;
-    }
-    select, button {
-      border:1px solid #34405f; background:#151d32; color:#fff;
-      padding:11px 14px; border-radius:10px; font-size:14px;
-    }
-    button { cursor:pointer; background:#167d62; border:none; font-weight:700; }
-    button:hover { background:#1a9675; }
-    .grid { display:grid; grid-template-columns: 1.6fr 1fr; gap:18px; }
-    .card {
-      background:#11182a; border:1px solid #26304a; border-radius:16px;
-      padding:16px; box-shadow:0 10px 30px rgba(0,0,0,.18);
-    }
-    .video-wrap { position:relative; width:100%; overflow:hidden; border-radius:12px; background:#050812; }
-    video { width:100%; display:block; transform:scaleX(-1); }
-    canvas { position:absolute; inset:0; width:100%; height:100%; transform:scaleX(-1); }
-    .status { margin-top:10px; color:#aeb9d0; font-size:13px; }
-    .metrics { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:12px; }
-    .metric { background:#171f34; padding:14px; border-radius:12px; }
-    .metric small { color:#8e9bb8; display:block; margin-bottom:4px; }
-    .metric strong { font-size:24px; }
-    .feedback {
-      margin-top:12px; padding:14px; border-radius:12px;
-      background:#17243b; border-left:4px solid #63e6be; min-height:54px;
-    }
-    .feedback.bad { border-left-color:#ff6b6b; }
-    .feedback.warn { border-left-color:#ffd166; }
-    .section-title { margin:0 0 12px; font-size:16px; }
-    ul { margin:0; padding-left:20px; color:#c5cee0; line-height:1.7; }
-    .note { color:#8996b2; font-size:12px; margin-top:14px; line-height:1.5; }
-    @media(max-width:850px) { .grid { grid-template-columns:1fr; } }
+*{box-sizing:border-box}
+:root{--bg:#050812;--panel:#0b1220;--panel2:#111a2c;--line:#20304a;--text:#f7fafc;--muted:#7f8da7;--green:#63e6be;--blue:#6ea8ff;--red:#ff6b6b;--yellow:#ffd166}
+body{margin:0;font-family:Inter,ui-sans-serif,system-ui,Arial,sans-serif;color:var(--text);background:#050812;min-height:100vh}
+body:before{content:"";position:fixed;inset:0;pointer-events:none;background:linear-gradient(115deg,rgba(99,230,190,.08),transparent 32%,rgba(110,168,255,.07),transparent 70%);z-index:-1}
+header{height:68px;padding:0 28px;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;background:rgba(5,8,18,.9);backdrop-filter:blur(18px);position:sticky;top:0;z-index:10}
+.brand{display:flex;align-items:center;gap:11px;font-size:20px;font-weight:900}.brand-mark{width:32px;height:32px;border-radius:10px;background:linear-gradient(135deg,var(--green),#35a88a);display:grid;place-items:center;color:#06120f;font-weight:1000;box-shadow:0 0 24px rgba(99,230,190,.22)}.brand span{color:var(--green)}
+.header-right{display:flex;align-items:center;gap:18px}.session-pill{display:flex;gap:8px;align-items:center;padding:7px 11px;border:1px solid var(--line);border-radius:99px;color:var(--muted);font-size:11px}.dot{width:7px;height:7px;border-radius:50%;background:#526079}.dot.on{background:var(--green);box-shadow:0 0 12px var(--green);animation:pulse 1.3s infinite}@keyframes pulse{50%{opacity:.35}}
+main{max-width:1500px;margin:auto;padding:24px 26px 34px}
+.topbar{display:flex;align-items:center;justify-content:space-between;margin-bottom:18px}.title small{color:var(--green);font-size:10px;font-weight:900;letter-spacing:1.8px;text-transform:uppercase}.title h1{font-size:29px;margin:4px 0 0;letter-spacing:-.7px}.controls{display:flex;gap:9px}
+select,button{height:42px;border:1px solid var(--line);background:#0d1626;color:#fff;border-radius:10px;padding:0 14px;font-weight:750}button{border:0;background:var(--green);color:#06130f;cursor:pointer}button:hover{filter:brightness(1.1)}button.stop{background:#27151c;color:#ff9b9b;border:1px solid #542a35}
+.layout{display:grid;grid-template-columns:minmax(0,1fr) 370px;gap:18px}
+.card{background:rgba(11,18,32,.82);border:1px solid var(--line);border-radius:18px;box-shadow:0 22px 70px rgba(0,0,0,.28)}
+.camera-card{padding:12px}
+.video-wrap{position:relative;aspect-ratio:16/9;overflow:hidden;border-radius:12px;background:#02040a;border:1px solid #1c2940}
+video{width:100%;height:100%;object-fit:cover;display:block;transform:scaleX(-1)}canvas{position:absolute;inset:0;width:100%;height:100%;transform:scaleX(-1)}
+.cam-top{position:absolute;z-index:2;top:12px;left:12px;right:12px;display:flex;justify-content:space-between;pointer-events:none}.cam-tag,.cam-ai{padding:7px 10px;border-radius:8px;background:rgba(3,7,14,.78);border:1px solid #263651;font-size:10px;font-weight:900;letter-spacing:.9px}.cam-ai{color:var(--green)}
+.cam-bottom{position:absolute;left:12px;right:12px;bottom:12px;display:flex;justify-content:space-between;align-items:end;pointer-events:none}.angle-chip{padding:9px 12px;background:rgba(3,7,14,.82);border:1px solid #263651;border-radius:9px;font-size:11px}.angle-chip b{color:var(--green);font-size:15px}
+.corner{position:absolute;width:24px;height:24px;border-color:rgba(99,230,190,.7);border-style:solid}.c1{top:16px;left:16px;border-width:2px 0 0 2px}.c2{top:16px;right:16px;border-width:2px 2px 0 0}.c3{bottom:16px;left:16px;border-width:0 0 2px 2px}.c4{bottom:16px;right:16px;border-width:0 2px 2px 0}
+.status-row{display:flex;justify-content:space-between;align-items:center;padding:12px 4px 3px;color:var(--muted);font-size:12px}.status-row strong{color:#dfe7f4}
+.feedback{margin-top:10px;padding:14px;border-radius:11px;background:#0d1728;border:1px solid #22324d;display:flex;gap:10px;align-items:center;font-size:13px;font-weight:750}.feedback:before{content:"AI";display:grid;place-items:center;width:29px;height:29px;border-radius:8px;background:#163d34;color:var(--green);font-size:9px;font-weight:1000;flex:none}.feedback.bad{border-color:#4d2830;background:#1a0e13}.feedback.bad:before{content:"!";background:#4a2029;color:#ff9b9b}.feedback.warn{border-color:#4b3d22;background:#18140b}.feedback.warn:before{content:"~";background:#4a3b1c;color:var(--yellow)}
+.side{padding:16px}.side-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}.side-head h2{font-size:14px;margin:0}.exercise-tag{font-size:10px;color:var(--green);font-weight:900;letter-spacing:1px}
+.hero-stat{display:grid;grid-template-columns:1fr 105px;gap:12px;padding:17px;border-radius:14px;background:linear-gradient(135deg,#101d30,#0b1423);border:1px solid #263752}.label{color:var(--muted);font-size:10px;text-transform:uppercase;letter-spacing:1.2px;font-weight:850}.big-reps{font-size:58px;font-weight:950;line-height:1;margin:7px 0 12px;letter-spacing:-3px}.big-reps span{font-size:18px;color:#66758e;letter-spacing:0}.progress{height:6px;background:#202e44;border-radius:99px;overflow:hidden}.progress i{height:100%;display:block;width:0;background:linear-gradient(90deg,var(--green),#8affd9);transition:.35s}
+.score-ring{width:94px;height:94px;border-radius:50%;display:grid;place-items:center;background:conic-gradient(var(--green) 0deg,#202d43 0deg);position:relative}.score-ring:after{content:"";position:absolute;inset:8px;background:#101d30;border-radius:50%}.score-ring strong{z-index:1;font-size:19px}.score-ring small{z-index:1;position:absolute;margin-top:42px;font-size:7px;color:var(--muted);text-transform:uppercase}
+.mini-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}.mini{padding:12px;border-radius:11px;background:#0e1727;border:1px solid #1e2c43}.mini .v{font-size:22px;font-weight:900;margin-top:5px}.green{color:var(--green)}
+.coach{margin-top:10px;border:1px solid #1f3047;border-radius:12px;padding:13px;background:#0a1220}.coach-title{display:flex;align-items:center;gap:8px;font-size:12px;font-weight:900;margin-bottom:9px}.bot{width:25px;height:25px;border-radius:7px;background:#163d34;display:grid;place-items:center}.coach-msg{color:#bdc8d9;font-size:12px;line-height:1.5}
+.section{margin-top:14px}.section-title{font-size:11px;text-transform:uppercase;letter-spacing:1.2px;color:#8492aa;font-weight:900;margin:0 0 9px}ul{margin:0;padding-left:18px;color:#b7c2d5;font-size:12px;line-height:1.8}li::marker{color:var(--green)}
+.note{margin-top:14px;padding-top:12px;border-top:1px solid #1b2940;color:#687790;font-size:10px;line-height:1.5}
+@media(max-width:1000px){.layout{grid-template-columns:1fr}.side{display:grid;grid-template-columns:1fr 1fr;gap:12px}.side-head,.hero-stat,.coach,.section,.note{margin:0}.side-head{grid-column:1/-1}.hero-stat{grid-column:1/-1}.coach{grid-column:1/-1}.note{grid-column:1/-1}.section{grid-column:1/-1}}
+@media(max-width:650px){header{padding:0 15px}.header-right{gap:8px}.topbar{align-items:flex-start;gap:12px;flex-direction:column}main{padding:16px 12px}.side{display:block}.side>*{margin-bottom:10px}.title h1{font-size:24px}.controls{width:100%}.controls>*{flex:1}}
   </style>
 </head>
 <body>
 <header>
   <div class="brand">Gym<span>Sense</span> AI</div>
-  <div style="font-size:12px;color:#8e9bb8">Computer Vision Workout Coach — MVP</div>
+  <div class="live"><span id="liveDot" class="dot"></span><span id="liveText">AI Offline</span></div>
 </header>
 
 <main>
-  <div class="toolbar">
-    <select id="exercise">
-      <option value="squat">Squat</option>
-      <option value="pushup">Push-up</option>
-      <option value="curl">Bicep Curl</option>
-    </select>
-    <button id="startBtn">Start Camera</button>
-    <button id="stopBtn" style="background:#9b3d46">Stop</button>
+  <div class="topbar">
+    <div class="title"><small>Computer Vision Workout Coach</small><h1>GymSense AI <span style="color:#63738d;font-weight:500">/ Live Session</span></h1></div>
+    <div class="controls">
+      <select id="exercise"><option value="squat">Squat</option><option value="pushup">Push-up</option><option value="curl">Bicep Curl</option></select>
+      <button id="startBtn">▶ Start</button><button id="stopBtn" class="stop">■ Stop</button>
+    </div>
   </div>
-
-  <div class="grid">
-    <section class="card">
+  <div class="layout">
+    <section class="card camera-card">
       <div class="video-wrap">
-        <video id="video" autoplay muted playsinline></video>
-        <canvas id="canvas"></canvas>
+        <div class="cam-top"><div class="cam-tag" id="cameraBadge">● CAMERA OFF</div><div class="cam-ai">MOVE NET · AI</div></div>
+        <div class="corner c1"></div><div class="corner c2"></div><div class="corner c3"></div><div class="corner c4"></div>
+        <video id="video" autoplay muted playsinline></video><canvas id="canvas"></canvas>
+        <div class="cam-bottom"><div class="angle-chip">BODY ANGLE <b id="videoAngle">—</b></div><div class="cam-tag">1280 × 720</div></div>
       </div>
-      <div class="status" id="status">Click “Start Camera” and allow camera access.</div>
+      <div class="status-row"><span id="status">Click “Start” and allow camera access.</span><strong id="phaseStatus">READY</strong></div>
       <div class="feedback" id="feedback">Waiting for camera…</div>
     </section>
-
-    <aside class="card">
-      <h3 class="section-title">Live Workout Metrics</h3>
-      <div class="metrics">
-        <div class="metric"><small>Reps</small><strong id="reps">0</strong></div>
-        <div class="metric"><small>Form score</small><strong id="score">—</strong></div>
-        <div class="metric"><small>Phase</small><strong id="phase">—</strong></div>
-        <div class="metric"><small>Body angle</small><strong id="angle">—</strong></div>
+    <aside class="card side">
+      <div class="side-head"><h2>LIVE WORKOUT</h2><span class="exercise-tag" id="exerciseName">SQUAT</span></div>
+      <div class="hero-stat">
+        <div><div class="label">Repetitions</div><div class="big-reps"><span id="reps">0</span><span> / 15</span></div><div class="progress"><i id="repProgress"></i></div></div>
+        <div class="score-ring" id="scoreRing"><strong id="ringScore">—</strong><small>form</small></div>
       </div>
-
-      <h3 class="section-title" style="margin-top:20px">Prototype Rules</h3>
-      <ul id="rules"></ul>
-
-      <div class="note">
-        Prototype only: pose estimation is performed in the browser. Results depend
-        on camera angle, lighting, clothing, occlusion, and the exercise selected.
-        This is not medical or professional coaching advice.
+      <div class="mini-grid">
+        <div class="mini"><div class="label">Form score</div><div class="v green" id="score">—</div></div>
+        <div class="mini"><div class="label">Phase</div><div class="v" id="phase">—</div></div>
+        <div class="mini"><div class="label">Body angle</div><div class="v" id="angle">—</div></div>
+        <div class="mini"><div class="label">AI status</div><div class="v green" id="liveText">Offline</div></div>
       </div>
+      <div class="coach"><div class="coach-title"><span class="bot">✦</span> AI COACH</div><div class="coach-msg" id="coachMessage">Start the camera to receive live movement feedback.</div></div>
+      <div class="section"><div class="section-title">Form checklist</div><ul id="rules"></ul></div>
+      <div class="note">Prototype only. Pose estimation runs in the browser. Results vary with camera angle, lighting, clothing and occlusion. Not medical or professional coaching advice.</div>
     </aside>
   </div>
 </main>
@@ -117,6 +97,16 @@ const repsEl = document.getElementById('reps');
 const scoreEl = document.getElementById('score');
 const phaseEl = document.getElementById('phase');
 const angleEl = document.getElementById('angle');
+const liveDot=document.getElementById('liveDot') || (()=>{const x=document.createElement('span');x.id='liveDot';return x})();
+const cameraBadge=document.getElementById('cameraBadge'),videoAngle=document.getElementById('videoAngle');
+const repProgress=document.getElementById('repProgress'),scoreRing=document.getElementById('scoreRing');
+const ringScore=document.getElementById('ringScore'),coachMessage=document.getElementById('coachMessage');
+const exerciseName=document.getElementById('exerciseName'),phaseStatus=document.getElementById('phaseStatus');
+const liveDot=document.getElementById('liveDot'),liveText=document.getElementById('liveText');
+const cameraBadge=document.getElementById('cameraBadge'),videoAngle=document.getElementById('videoAngle');
+const repProgress=document.getElementById('repProgress'),scoreRing=document.getElementById('scoreRing');
+const ringScore=document.getElementById('ringScore'),scoreText=document.getElementById('scoreText');
+const coachMessage=document.getElementById('coachMessage'),exerciseName=document.getElementById('exerciseName');
 
 let detector = null, stream = null, running = false, raf = null;
 let reps = 0, phase = "—", lastFeedback = "", scoreSamples = [];
@@ -145,14 +135,17 @@ function renderRules() {
 renderRules();
 exercise.addEventListener("change", () => {
   reps = 0; phase = "—"; scoreSamples = [];
-  repsEl.textContent = "0"; phaseEl.textContent = "—"; scoreEl.textContent = "—";
-  feedback("Exercise changed. Position yourself side-on to the camera.", "warn");
-  renderRules();
+  repsEl.textContent="0"; phaseEl.textContent="—"; scoreEl.textContent="—";
+  ringScore.textContent="—"; videoAngle.textContent="—"; repProgress.style.width="0%";
+  scoreRing.style.background="conic-gradient(var(--accent) 0deg,#27334b 0deg)";
+  exerciseName.textContent=exercise.options[exercise.selectedIndex].text.toUpperCase();
+  feedback("Exercise changed. Position yourself side-on to the camera.","warn"); renderRules();
 });
 
-function feedback(text, type="good") {
-  feedbackEl.textContent = text;
-  feedbackEl.className = "feedback " + (type === "bad" ? "bad" : type === "warn" ? "warn" : "");
+function feedback(text,type="good"){
+  feedbackEl.textContent=text;
+  feedbackEl.className="feedback "+(type==="bad"?"bad":type==="warn"?"warn":"");
+  coachMessage.textContent=text;
 }
 
 function angle(a, b, c) {
@@ -255,12 +248,13 @@ function processPose(pose) {
   scoreSamples.push(score);
   if (scoreSamples.length > 20) scoreSamples.shift();
   const avg = Math.round(scoreSamples.reduce((x,y)=>x+y,0)/scoreSamples.length);
-
-  repsEl.textContent = reps;
-  phaseEl.textContent = phase;
-  angleEl.textContent = a ? Math.round(a) + "°" : "—";
-  scoreEl.textContent = avg + "/100";
-  feedback(msg, score < 65 ? "bad" : score < 80 ? "warn" : "good");
+  repsEl.textContent=reps; phaseEl.textContent=phase; phaseStatus.textContent=phase==="—"?"READY":phase;
+  angleEl.textContent=a?Math.round(a)+"°":"—"; videoAngle.textContent=a?Math.round(a)+"°":"—";
+  scoreEl.textContent=avg+"/100"; ringScore.textContent=avg;
+  const deg=Math.max(0,Math.min(360,avg*3.6));
+  scoreRing.style.background=`conic-gradient(var(--green) ${deg}deg,#202d43 ${deg}deg)`;
+  repProgress.style.width=Math.min(100,reps/15*100)+"%";
+  feedback(msg,score<65?"bad":score<80?"warn":"good");
 }
 
 async function loop() {
@@ -296,10 +290,9 @@ startBtn.onclick = async () => {
       {modelType: poseDetection.movenet.modelType.SINGLEPOSE_LIGHTNING}
     );
 
-    running = true;
-    reps = 0; phase = "—"; scoreSamples = [];
-    feedback("Camera ready. Start your first repetition.");
-    loop();
+    running=true; reps=0; phase="—"; scoreSamples=[]; phaseStatus.textContent="READY";
+    liveDot.classList.add("on"); liveText.textContent="Tracking"; cameraBadge.textContent="● CAMERA ON";
+    feedback("Camera ready. Start your first repetition."); loop();
   } catch (err) {
     console.error(err);
     statusEl.textContent = "Camera/model error.";
@@ -311,10 +304,9 @@ stopBtn.onclick = () => {
   running = false;
   if (raf) cancelAnimationFrame(raf);
   if (stream) stream.getTracks().forEach(t => t.stop());
-  video.srcObject = null;
-  ctx.clearRect(0,0,canvas.width,canvas.height);
-  statusEl.textContent = "Camera stopped.";
-  feedback("Session stopped.", "warn");
+  video.srcObject=null; ctx.clearRect(0,0,canvas.width,canvas.height);
+  liveDot.classList.remove("on"); liveText.textContent="Offline"; cameraBadge.textContent="● CAMERA OFF"; phaseStatus.textContent="STOPPED";
+  statusEl.textContent="Camera stopped."; feedback("Session stopped.","warn");
 };
 </script>
 </body>
