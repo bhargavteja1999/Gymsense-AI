@@ -64,6 +64,7 @@
       <option value="squat">Squat</option>
       <option value="pushup">Push-up</option>
       <option value="curl">Bicep Curl</option>
+      <option value="lunge">Lunge</option>
     </select>
     <button id="startBtn">Start Camera</button>
     <button id="stopBtn" style="background:#9b3d46">Stop</button>
@@ -136,7 +137,13 @@ const rules = {
     "Keep the upper arm relatively stable.",
     "Bend the elbow during the lifting phase.",
     "Count one rep after returning toward extension."
+  ],
+  lunge: [
+    "Step one leg forward, keep torso upright.",
+    "Front knee angle should reduce during the downward phase.",
+    "Count one rep after returning to the standing position."
   ]
+
 };
 
 function renderRules() {
@@ -251,6 +258,25 @@ function processPose(pose) {
       score -= 20; msg = "Keep your upper arm steadier instead of swinging.";
     }
   }
+
+  if (ex === "lunge") {
+  const hip = kp(pose,"left_hip"), knee = kp(pose,"left_knee"), ankle = kp(pose,"left_ankle");
+  const shoulder = kp(pose,"left_shoulder");
+  if (!hip || !knee || !ankle) return;
+  a = angle(hip,knee,ankle);
+
+  if (a > 155) phase = "UP";
+  else if (a < 100) {
+    if (phase === "UP") reps++;
+    phase = "DOWN";
+  } else phase = "MID";
+
+  if (shoulder && hip && ankle) {
+    const torso = Math.abs(shoulder.x-hip.x);
+    const leg = Math.abs(hip.x-ankle.x) + 1;
+    if (torso > leg * 0.6) { score -= 20; msg = "Try keeping your torso more upright during the lunge."; }
+  }
+}
 
   scoreSamples.push(score);
   if (scoreSamples.length > 20) scoreSamples.shift();
